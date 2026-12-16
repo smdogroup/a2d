@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstddef>
 #include <functional>
 #include <iostream>
+#include <new>
 #include <vector>
 
 #include "a2dcore.h"
@@ -124,3 +126,28 @@ bool ADScalarTestAll(bool component = false, bool write_output = true) {
 }
 
 TEST(test_adscalar, ADScalarTestAll) { EXPECT_TRUE(ADScalarTestAll()); }
+
+// Given storage pre-filled with NaN bytes,
+// when a nested ADScalar<ADScalar<double, 1>, N> with N > 1 is constructed
+// from a scalar,
+// then the value is set and every inner and outer derivative is zero.
+TEST(test_adscalar, NestedValueConstructorZerosDerivs) {
+  constexpr int NUM_DERIVS = 3;
+  constexpr unsigned char NAN_BYTE = 0xFF;
+  using Nested = ADScalar<ADScalar<double, 1>, NUM_DERIVS>;
+
+  // Volatile writes so Release builds cannot drop the fill as a dead store
+  alignas(Nested) unsigned char storage[sizeof(Nested)];
+  volatile unsigned char* bytes = storage;
+  for (std::size_t i = 0; i < sizeof(storage); i++) {
+    bytes[i] = NAN_BYTE;
+  }
+  const Nested* x = new (storage) Nested(1.0);
+
+  EXPECT_EQ(x->value.value, 1.0);
+  EXPECT_EQ(x->value.deriv[0], 0.0);
+  for (int i = 0; i < NUM_DERIVS; i++) {
+    EXPECT_EQ(x->deriv[i].value, 0.0) << "deriv[" << i << "]";
+    EXPECT_EQ(x->deriv[i].deriv[0], 0.0) << "deriv[" << i << "]";
+  }
+}

@@ -19,7 +19,11 @@ class ADScalar {
   // Value constructor (sets a value, zeros derivatives)
   template <typename R,
             std::enable_if_t<is_passive_scalar_or_integral_v<R>, int> = 0>
-  A2D_FUNCTION ADScalar(const R value) : value(value), deriv{0.0} {}
+  A2D_FUNCTION ADScalar(const R value) : value(value) {
+    for (int i = 0; i < N; i++) {
+      deriv[i] = T(0.0);
+    }
+  }
 
   // Value and derivative constructor (sets both, and works regardless of the
   // type T)
